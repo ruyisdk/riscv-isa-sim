@@ -50,6 +50,9 @@ riscv_install_hdrs = \
 	triggers.h \
 	vector_unit.h \
 	zl_encoding.h \
+	ztt_encoding.h \
+	ztt_types.h \
+	ztt_unit.h \
 
 riscv_precompiled_hdrs = \
 	insn_template.h \
@@ -79,6 +82,9 @@ riscv_srcs = \
 	csr_init.cc \
 	triggers.cc \
 	vector_unit.cc \
+	ztt_unit.cc \
+	ztt_types.cc \
+	ztt_fp.cc \
 	socketif.cc \
 	cfg.cc \
 	aplic.cc \
@@ -1945,6 +1951,7 @@ riscv_insn_list = \
 	$(riscv_insn_ext_zvzip) \
 	$(riscv_insn_ext_zilx) \
 	$(riscv_insn_ext_zl) \
+	$(call get_insn_list,$(src_dir)/riscv/ztt_encoding.h) \
 	$(riscv_insn_priv) \
 	$(riscv_insn_smrnmi) \
 	$(riscv_insn_svinval) \
@@ -1956,14 +1963,14 @@ riscv_insn_list = \
 
 riscv_gen_srcs = $(addsuffix .cc,$(riscv_insn_list))
 
-insn_list.h: $(src_dir)/riscv/riscv.mk.in
+insn_list.h: $(src_dir)/riscv/riscv.mk.in $(src_dir)/riscv/ztt_encoding.h
 	for insn in $(foreach insn,$(riscv_insn_list),$(subst .,_,$(insn))) ; do \
 		printf 'DEFINE_INSN(%s)\n' "$${insn}" ; \
 	done > $@.tmp
 	mv $@.tmp $@
 
 $(riscv_gen_srcs): %.cc: insns/%.h insn_template.cc
-	sed 's/NAME/$(subst .cc,,$@)/' $(src_dir)/riscv/insn_template.cc | sed 's/OPCODE/$(call get_opcode,$(src_dir)/riscv/encoding.h $(src_dir)/riscv/zl_encoding.h,$(subst .cc,,$@))/' > $@
+	sed 's/NAME/$(subst .cc,,$@)/' $(src_dir)/riscv/insn_template.cc | sed 's/OPCODE/$(call get_opcode,$(src_dir)/riscv/encoding.h $(src_dir)/riscv/zl_encoding.h $(src_dir)/riscv/ztt_encoding.h,$(subst .cc,,$@))/' > $@
 
 riscv_junk = \
 	$(riscv_gen_srcs) \

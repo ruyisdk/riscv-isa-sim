@@ -642,6 +642,12 @@ class const_csr_t: public csr_t {
   const reg_t val;
 };
 
+class ztt_geometry_csr_t: public const_csr_t {
+ public:
+  using const_csr_t::const_csr_t;
+  void verify_permissions(insn_t insn, bool write) const override;
+};
+
 // For a CSR that is an unprivileged accessor of a privileged counter
 class counter_proxy_csr_t: public proxy_csr_t {
  public:

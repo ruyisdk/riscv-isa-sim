@@ -86,6 +86,8 @@ public:
   endianness_t            endianness;
   reg_t                   pmpregions;
   reg_t                   pmpgranularity;
+  reg_t                   ztt_n = 16;
+  reg_t                   ztt_rlen = 0; // default: 16 * N bits
   std::vector<mem_cfg_t>  mem_layout;
   start_pc_t              start_pc;
   std::vector<size_t>     hartids;

@@ -1,5 +1,6 @@
 // See LICENSE for license details.
 
+#include "../softfloat/platform.h"
 #include "ztt_fp.h"
 #include "ztt_types.h"
 #include "softfloat.h"

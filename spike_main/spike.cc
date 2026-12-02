@@ -46,6 +46,8 @@ static void help(int exit_code = 1)
   fprintf(stderr, "  --isa=<name>          RISC-V ISA string [default %s]\n", DEFAULT_ISA);
   fprintf(stderr, "  --pmpregions=<n>      Number of PMP regions [default 16]\n");
   fprintf(stderr, "  --pmpgranularity=<n>  PMP Granularity in bytes [default 4]\n");
+  fprintf(stderr, "  --ztt-n=<n>           Ztt matrix register rows [default 16]\n");
+  fprintf(stderr, "  --ztt-rlen=<bits>     Ztt matrix register row width [default 16*N]\n");
   fprintf(stderr, "  --priv=<m|mu|msu>     RISC-V privilege modes supported [default %s]\n", DEFAULT_PRIV);
   fprintf(stderr, "  --pc=<address>        Override ELF entry point\n");
   fprintf(stderr, "  --pcs=<H:A,...>       Override start PC for specific hart\n"); //This will bypass the built-in boot ROM
@@ -421,6 +423,8 @@ int main(int argc, char** argv)
   parser.option(0, "isa", 1, [&](const char* s){cfg.isa = s;});
   parser.option(0, "pmpregions", 1, [&](const char* s){cfg.pmpregions = atoul_safe(s);});
   parser.option(0, "pmpgranularity", 1, [&](const char* s){cfg.pmpgranularity = atoul_safe(s);});
+  parser.option(0, "ztt-n", 1, [&](const char* s){cfg.ztt_n = atoul_nonzero_safe(s);});
+  parser.option(0, "ztt-rlen", 1, [&](const char* s){cfg.ztt_rlen = atoul_nonzero_safe(s);});
   parser.option(0, "priv", 1, [&](const char* s){cfg.priv = s;});
   parser.option(0, "device", 1, device_parser);
   parser.option(0, "dtb-discovery", 0, [&](const char UNUSED *s){ dtb_discovery = true;} );

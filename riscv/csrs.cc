@@ -600,6 +600,7 @@ reg_t base_status_csr_t::compute_sstatus_write_mask() const noexcept {
     | (proc->any_custom_extensions() ? SSTATUS_XS : 0)
     | (has_vs ? SSTATUS_VS : 0)
     | (proc->extension_enabled(EXT_ZVTBASE) ? SSTATUS_MS : 0)
+    | (proc->extension_enabled(EXT_ZTTE) ? SSTATUS_TS : 0)
     | (proc->extension_enabled('S') && proc->extension_enabled(EXT_ZICFILP) ? SSTATUS_SPELP : 0)
     | (proc->extension_enabled(EXT_SSDBLTRP) ? SSTATUS_SDT : 0)
     ;
@@ -614,6 +615,7 @@ reg_t base_status_csr_t::adjust_sd(const reg_t val) const noexcept {
   if (((val & SSTATUS_FS) == SSTATUS_FS) ||
       ((val & SSTATUS_VS) == SSTATUS_VS) ||
       ((val & SSTATUS_MS) == SSTATUS_MS) ||
+      ((val & SSTATUS_TS) == SSTATUS_TS) ||
       ((val & SSTATUS_XS) == SSTATUS_XS)) {
     return val | sd_bit;
   }
@@ -1444,6 +1446,11 @@ reg_t const_csr_t::read() const noexcept {
 
 bool const_csr_t::unlogged_write(const reg_t UNUSED val) noexcept {
   return false;
+}
+
+void ztt_geometry_csr_t::verify_permissions(insn_t insn, bool write) const {
+  require(STATE.sstatus->enabled(SSTATUS_TS));
+  const_csr_t::verify_permissions(insn, write);
 }
 
 counter_proxy_csr_t::counter_proxy_csr_t(processor_t* const proc, const reg_t addr, csr_t_p delegate):

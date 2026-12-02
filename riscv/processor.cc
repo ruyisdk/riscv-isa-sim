@@ -63,6 +63,22 @@ processor_t::processor_t(const char* isa_str, const char* priv_str,
   VU.vlenb = isa.get_vlen() / 8;
   VU.vstart_alu = 0;
 
+  if (isa.extension_enabled(EXT_ZTTE)) {
+    const reg_t n = cfg->ztt_n;
+    if (n == 0 || n > 1024 || n % 4 != 0) {
+      fprintf(stderr, "Ztt N must be a positive multiple of 4 at most 1024\n");
+      exit(EXIT_FAILURE);
+    }
+    const reg_t rlen = cfg->ztt_rlen ? cfg->ztt_rlen : 16 * n;
+    const bool compact = isa.extension_enabled(EXT_ZTTC);
+    if (rlen % 64 != 0 || (rlen != 16 * n &&
+        (compact || (rlen != 8 * n && rlen != 4 * n && rlen != 2 * n)))) {
+      fprintf(stderr, "invalid Ztt RLEN for this N and ISA profile\n");
+      exit(EXIT_FAILURE);
+    }
+    ZTT.configure(this, n, rlen, compact);
+  }
+
   mmu = new mmu_t(sim, cfg->endianness, this, cfg->cache_blocksz);
 
   set_pmp_granularity(cfg->pmpgranularity);
@@ -159,6 +175,8 @@ void processor_t::reset()
   mmu->flush_tlb();
   if (any_vector_extensions())
     VU.reset();
+  if (isa.extension_enabled(EXT_ZTTE))
+    ZTT.reset();
 
   if (n_pmp > 0) {
     // For backwards compatibility with software that is unaware of PMP,
@@ -769,6 +787,11 @@ void processor_t::register_base_instructions()
 
   #include "encoding.h"
   #include "zl_encoding.h"
+  #include "ztt_encoding.h"
+  #undef DECLARE_INSN
+
+  #define DECLARE_INSN(name, match, mask) name##_ext = EXT_ZTTE;
+  #include "ztt_encoding.h"
   #undef DECLARE_INSN
 
   #define DEFINE_INSN(name) \
@@ -816,7 +839,7 @@ void processor_t::register_base_instructions()
   // does not affect correctness, but more frequent instructions should
   // appear earlier to improve search time on opcode_cache misses.
   #define DEFINE_INSN(name) \
-    if (!name##_overlapping) \
+    if (!name##_overlapping && (name##_ext == NUM_ISA_EXTENSIONS || isa.extension_enabled(name##_ext))) \
       DEFINE_INSN_UNCOND(name);
   #include "insn_list.h"
   #undef DEFINE_INSN

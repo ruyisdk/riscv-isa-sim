@@ -7,6 +7,7 @@
 #include "decode.h"
 #include "encoding.h"
 #include "zl_encoding.h"
+#include "ztt_encoding.h"
 #include "common.h"
 #include "softfloat_types.h"
 #include "specialize.h"

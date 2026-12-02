@@ -182,6 +182,7 @@ struct : public arg_t {
     {
       #define DECLARE_CSR(name, num) case num: return #name;
       #include "encoding.h"
+      #include "ztt_encoding.h"
       #undef DECLARE_CSR
       default:
       {
@@ -1143,6 +1144,12 @@ void disassembler_t::add_instructions(const isa_parser_t* isa, bool strict)
   #undef DECLARE_INSN
 
   // explicit per-instruction disassembly
+  if (ext_enabled(EXT_ZTTE)) {
+    #define DECLARE_INSN(name, match, mask) add_unknown_insn(this, &(#name)[4], match, mask);
+    #include "ztt_encoding.h"
+    #undef DECLARE_INSN
+  }
+
   #define DISASM_INSN(name, code, extra, ...) \
     add_insn(new disasm_insn_t(name, match_##code, mask_##code | (extra), __VA_ARGS__));
   #define DEFINE_NOARG(code) add_noarg_insn(this, #code, match_##code, mask_##code);

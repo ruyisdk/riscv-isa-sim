@@ -1,5 +1,6 @@
 #include "processor.h"
 #include "debug_defines.h"
+#include "ztt_encoding.h"
 
 void state_t::add_csr(reg_t addr, const csr_t_p& csr)
 {
@@ -353,6 +354,10 @@ void state_t::csr_init(processor_t* const proc, reg_t max_isa)
   add_ext_csr(EXT_ZKR, CSR_SEED, std::make_shared<seed_csr_t>(proc, CSR_SEED));
 
   add_csr(CSR_MARCHID, std::make_shared<const_csr_t>(proc, CSR_MARCHID, 5));
+  if (proc->extension_enabled_const(EXT_ZTTE)) {
+    add_csr(CSR_AMENLENB, std::make_shared<ztt_geometry_csr_t>(proc, CSR_AMENLENB, proc->ZTT.RLEN / 8));
+    add_csr(CSR_AMEROWS, std::make_shared<ztt_geometry_csr_t>(proc, CSR_AMEROWS, proc->ZTT.N));
+  }
   add_csr(CSR_MIMPID, std::make_shared<const_csr_t>(proc, CSR_MIMPID, 0));
   add_csr(CSR_MVENDORID, std::make_shared<const_csr_t>(proc, CSR_MVENDORID, 0));
   add_csr(CSR_MHARTID, std::make_shared<const_csr_t>(proc, CSR_MHARTID, proc->get_id()));
