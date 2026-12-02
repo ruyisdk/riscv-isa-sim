@@ -14,9 +14,9 @@
 #ifndef RISCV_ZTT_ENCODING_H
 #define RISCV_ZTT_ENCODING_H
 
-/* Zl 64-bit major opcode of Ztt: the Zl custom space, zlop = 10, zlmaj = 000. */
+/* Local xamept0p4 interop allocation, instead of the branch's zlmaj = 000. */
 #define ZTT_ZLOP  0x2ULL
-#define ZTT_ZLMAJ 0x0ULL
+#define ZTT_ZLMAJ 0x5ULL
 
 #define ZTT_FIELD(lo, len) (((1ULL << (len)) - 1) << (lo))
 
@@ -40,9 +40,9 @@
 #define MSTATUS_TS 0x06000000ULL
 #define SSTATUS_TS 0x06000000ULL
 
-/* Read-only CSRs, next to vlenb (0xc22) and Zvt mtype (0xc23); OPEN in the draft. */
-#define CSR_AMENLENB 0xc24
-#define CSR_AMEROWS  0xc25
+/* Local read-only geometry CSRs for xamept0p4, revision 8. */
+#define CSR_AMENLENB 0xcc1
+#define CSR_AMEROWS  0xcc2
 
 /* ---- 64-bit matrix-multiply format ---- */
 #define MATCH_ZTT_MMACC   ZTT64(ZTT_FMT_MM, 0x00)

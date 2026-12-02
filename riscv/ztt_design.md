@@ -26,7 +26,7 @@ implies), `processor.{h,cc}` (the `ZTT` member, N/RLEN checks, CSRs),
 
 The draft leaves the major opcode of the 64-bit instructions OPEN. This
 model uses the Zl custom space: zlop (inst[6:5]) = `10`, zlmaj (inst[36:34])
-= `000`. To move it:
+= `101` in this xamept0p4 interop build (`000` on the original branch). To move it:
 
 1. Edit `ZTT_ZLOP` and `ZTT_ZLMAJ` at the top of `riscv/ztt_encoding.h`.
    Every 64-bit MATCH is built from them; nothing else in C++ hard-codes the
@@ -49,7 +49,7 @@ header and in `e32` in `ztt_ops.py`.
 |---|---|
 | N, RLEN | `--ztt-n` (default 16) and `--ztt-rlen` (default 16N). N must be a nonzero multiple of 4 and at most 1024; RLEN a multiple of 64; with Zttc RLEN must be 16N, without it one of 2N, 4N, 8N, 16N. |
 | R | 8 accumulator registers with Zttc, 4 without. |
-| CSRs | `amenlenb` (0xC24) = RLEN/8 and `amerows` (0xC25) = N, read-only; illegal while TS is Off. |
+| CSRs | `amenlenb` (0xCC1) = RLEN/8 and `amerows` (0xCC2) = N for xamept0p4, read-only; illegal while TS is Off. |
 | mstatus.TS | Bits 26:25, also in sstatus and vsstatus. Any instruction that writes matrix state sets TS to Dirty (and SD); stores do not. TS resets to Off. mdiscard sets TS to Initial. |
 | Matrix multiply numerics | (P=1, psm=0, rnd=xct) for every width. Each sub-dot-product of W = 16/max(w1, w2) products (W = 1 at 16 bits and above) is summed exactly in f128 with round-to-odd, then `C <- round_rm(C + S)` with saturation per update. An exact zero sum under RDN is -0 (IEEE sign rule). |
 | Block-scaled mmaccs | The scale 2^(ea+eb-254) is encoded to FP32 with rm and sat, then multiplies S exactly; an infinite scaled S with sat becomes +-FLT_MAX; a 0xff scale makes C the canonical NaN. |

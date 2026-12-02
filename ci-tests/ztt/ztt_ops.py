@@ -2,7 +2,7 @@
 
 from ztt_model import *
 
-ZLOP, ZLMAJ = 0x2, 0x0          # keep in step with riscv/ztt_encoding.h
+ZLOP, ZLMAJ = 0x2, 0x5          # xamept0p4 revision 8
 
 
 class Illegal(Exception):
