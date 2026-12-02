@@ -1,0 +1,323 @@
+/* See LICENSE for license details. */
+
+/*
+ * Encodings of the Ztt attached-matrix extensions, following the draft
+ * "ame-explicitly-typed" (ptomsich/riscv-isa-manual a993880f). Kept apart
+ * from the generated encoding.h, like zl_encoding.h.
+ *
+ * The 64-bit instructions use the 64-bit encoding of Zl, whose major opcode
+ * (zlop = inst[6:5], zlmaj = inst[36:34]) the draft leaves OPEN. Every 64-bit
+ * MATCH_* below is built from ZTT_ZLOP and ZTT_ZLMAJ, so changing those two
+ * values moves all of them; see riscv/ztt_design.md, "Changing the opcode".
+ */
+
+#ifndef RISCV_ZTT_ENCODING_H
+#define RISCV_ZTT_ENCODING_H
+
+/* Zl 64-bit major opcode of Ztt: the Zl custom space, zlop = 10, zlmaj = 000. */
+#define ZTT_ZLOP  0x2ULL
+#define ZTT_ZLMAJ 0x0ULL
+
+#define ZTT_FIELD(lo, len) (((1ULL << (len)) - 1) << (lo))
+
+/* Fixed bits of every 64-bit Ztt instruction: inst[4:0] = 11111,
+   inst[6:5] = zlop, inst[33:32] = 11, inst[36:34] = zlmaj; plus fmt. */
+#define ZTT64_MATCH_BASE (0x1fULL | (ZTT_ZLOP << 5) | (0x3ULL << 32) | (ZTT_ZLMAJ << 34))
+#define ZTT64_MASK_BASE  (ZTT_FIELD(0, 7) | ZTT_FIELD(12, 3) | ZTT_FIELD(32, 5))
+#define ZTT64(fmt, op)   (ZTT64_MATCH_BASE | ((unsigned long long)(fmt) << 12) | ((unsigned long long)(op) << 25))
+
+/* 64-bit formats (inst[14:12]) */
+#define ZTT_FMT_MM  1
+#define ZTT_FMT_CVT 2
+#define ZTT_FMT_MEM 3
+#define ZTT_FMT_EW  4
+
+/* 32-bit instructions: OP-VE (1110111) with funct3 = 100. */
+#define ZTT32_MATCH_BASE 0x4077ULL
+#define ZTT32_MASK_BASE  0x707fULL
+
+/* Context status field TS in mstatus/sstatus/vsstatus [26:25]. */
+#define MSTATUS_TS 0x06000000ULL
+#define SSTATUS_TS 0x06000000ULL
+
+/* Read-only CSRs, next to vlenb (0xc22) and Zvt mtype (0xc23); OPEN in the draft. */
+#define CSR_AMENLENB 0xc24
+#define CSR_AMEROWS  0xc25
+
+/* ---- 64-bit matrix-multiply format ---- */
+#define MATCH_ZTT_MMACC   ZTT64(ZTT_FMT_MM, 0x00)
+#define MASK_ZTT_MMACC    (ZTT64_MASK_BASE | ZTT_FIELD(25, 7) | ZTT_FIELD(37, 2) | ZTT_FIELD(61, 3))
+#define MATCH_ZTT_MMACCN  ZTT64(ZTT_FMT_MM, 0x01)
+#define MASK_ZTT_MMACCN   (ZTT64_MASK_BASE | ZTT_FIELD(25, 7) | ZTT_FIELD(37, 2) | ZTT_FIELD(58, 6))
+#define MATCH_ZTT_MMACCS  ZTT64(ZTT_FMT_MM, 0x02)      /* bs in bit 25 */
+#define MASK_ZTT_MMACCS   (ZTT64_MASK_BASE | ZTT_FIELD(26, 6))
+
+/* ---- 64-bit conversion format ---- */
+#define ZTT_CVT_MASK      (ZTT64_MASK_BASE | ZTT_FIELD(25, 7) | ZTT_FIELD(20, 5) | ZTT_FIELD(37, 2) | ZTT_FIELD(56, 2))
+#define MATCH_ZTT_MCVT_MM ZTT64(ZTT_FMT_CVT, 0x00)
+#define MASK_ZTT_MCVT_MM  ZTT_CVT_MASK
+#define MATCH_ZTT_MCVT_MA ZTT64(ZTT_FMT_CVT, 0x01)
+#define MASK_ZTT_MCVT_MA  ZTT_CVT_MASK
+#define MATCH_ZTT_MCVT_AM ZTT64(ZTT_FMT_CVT, 0x02)
+#define MASK_ZTT_MCVT_AM  ZTT_CVT_MASK
+#define MATCH_ZTT_MCVT_AA ZTT64(ZTT_FMT_CVT, 0x03)
+#define MASK_ZTT_MCVT_AA  ZTT_CVT_MASK
+
+/* ---- 64-bit memory format: op = 000 p acc t s ---- */
+#define ZTT_MEM_OP(p, a, t, s) (((p) << 3) | ((a) << 2) | ((t) << 1) | (s))
+#define ZTT_MEM_MASK_M    (ZTT64_MASK_BASE | ZTT_FIELD(25, 7) | ZTT_FIELD(37, 2) | ZTT_FIELD(44, 20))
+#define ZTT_MEM_MASK_A    (ZTT_MEM_MASK_M | ZTT_FIELD(39, 2))
+#define MATCH_ZTT_MLS_ST   ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 0, 0, 0))
+#define MASK_ZTT_MLS_ST    ZTT_MEM_MASK_M
+#define MATCH_ZTT_MSS_ST   ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 0, 0, 1))
+#define MASK_ZTT_MSS_ST    ZTT_MEM_MASK_M
+#define MATCH_ZTT_MLS_TST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 0, 1, 0))
+#define MASK_ZTT_MLS_TST   ZTT_MEM_MASK_M
+#define MATCH_ZTT_MSS_TST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 0, 1, 1))
+#define MASK_ZTT_MSS_TST   ZTT_MEM_MASK_M
+#define MATCH_ZTT_MLA_ST   ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 1, 0, 0))
+#define MASK_ZTT_MLA_ST    ZTT_MEM_MASK_A
+#define MATCH_ZTT_MSA_ST   ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 1, 0, 1))
+#define MASK_ZTT_MSA_ST    ZTT_MEM_MASK_A
+#define MATCH_ZTT_MLA_TST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 1, 1, 0))
+#define MASK_ZTT_MLA_TST   ZTT_MEM_MASK_A
+#define MATCH_ZTT_MSA_TST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(0, 1, 1, 1))
+#define MASK_ZTT_MSA_TST   ZTT_MEM_MASK_A
+#define MATCH_ZTT_MLS_PST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 0, 0, 0))
+#define MASK_ZTT_MLS_PST   ZTT_MEM_MASK_M
+#define MATCH_ZTT_MSS_PST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 0, 0, 1))
+#define MASK_ZTT_MSS_PST   ZTT_MEM_MASK_M
+#define MATCH_ZTT_MLS_PTST ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 0, 1, 0))
+#define MASK_ZTT_MLS_PTST  ZTT_MEM_MASK_M
+#define MATCH_ZTT_MSS_PTST ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 0, 1, 1))
+#define MASK_ZTT_MSS_PTST  ZTT_MEM_MASK_M
+#define MATCH_ZTT_MLA_PST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 1, 0, 0))
+#define MASK_ZTT_MLA_PST   ZTT_MEM_MASK_A
+#define MATCH_ZTT_MSA_PST  ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 1, 0, 1))
+#define MASK_ZTT_MSA_PST   ZTT_MEM_MASK_A
+#define MATCH_ZTT_MLA_PTST ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 1, 1, 0))
+#define MASK_ZTT_MLA_PTST  ZTT_MEM_MASK_A
+#define MATCH_ZTT_MSA_PTST ZTT64(ZTT_FMT_MEM, ZTT_MEM_OP(1, 1, 1, 1))
+#define MASK_ZTT_MSA_PTST  ZTT_MEM_MASK_A
+
+/* ---- 64-bit elementwise format: fn in inst[31:26], a in inst[25] ---- */
+#define ZTT_FN_MADD     0x00
+#define ZTT_FN_MSUB     0x01
+#define ZTT_FN_MMUL     0x02
+#define ZTT_FN_MSMUL    0x03
+#define ZTT_FN_MMIN     0x04
+#define ZTT_FN_MMAX     0x05
+#define ZTT_FN_MNEG     0x06
+#define ZTT_FN_MABS     0x07
+#define ZTT_FN_MFMA     0x08
+#define ZTT_FN_MMUL2EXP 0x0a   /* 0x0b with mod */
+#define ZTT_FN_MEXP2    0x10
+#define ZTT_FN_MREC     0x11
+#define ZTT_FN_MRSQRT   0x12
+#define ZTT_FN_MCMPEQ   0x18
+#define ZTT_FN_MCMPNE   0x19
+#define ZTT_FN_MCMPLE   0x1a
+#define ZTT_FN_MCMPGT   0x1b
+#define ZTT_FN_MCMPLT   0x1c
+#define ZTT_FN_MCMPGE   0x1d
+#define ZTT_FN_MAND     0x20
+#define ZTT_FN_MANDNOT  0x21
+#define ZTT_FN_MOR      0x22
+#define ZTT_FN_MORNOT   0x23
+#define ZTT_FN_MXOR     0x24
+#define ZTT_FN_MBSEL    0x25
+#define ZTT_FN_MROL     0x26
+/* fn 0x14-0x17 and the reduction encodings are left free: the draft gives
+   mredmax/mredmin no encoding yet. */
+
+#define ZTT_EW(fn)        ZTT64(ZTT_FMT_EW, (fn) << 1)
+#define ZTT_EW_MASK       (ZTT64_MASK_BASE | ZTT_FIELD(26, 6))
+/* Unary operations: no second source, no form, no a, no t2, no immediate. */
+#define ZTT_EW_MASK_UN    (ZTT_EW_MASK | ZTT_FIELD(20, 5) | ZTT_FIELD(25, 1) | ZTT_FIELD(37, 2) | ZTT_FIELD(53, 5) | ZTT_FIELD(58, 6))
+/* mexp2/mrec/mrsqrt: rm is reserved, so it is part of the encoding. */
+#define ZTT_EW_MASK_UNRM  (ZTT_EW_MASK_UN | ZTT_FIELD(44, 3))
+
+#define MATCH_ZTT_MADD     ZTT_EW(ZTT_FN_MADD)
+#define MASK_ZTT_MADD      ZTT_EW_MASK
+#define MATCH_ZTT_MSUB     ZTT_EW(ZTT_FN_MSUB)
+#define MASK_ZTT_MSUB      ZTT_EW_MASK
+#define MATCH_ZTT_MMUL     ZTT_EW(ZTT_FN_MMUL)
+#define MASK_ZTT_MMUL      ZTT_EW_MASK
+#define MATCH_ZTT_MSMUL    ZTT_EW(ZTT_FN_MSMUL)
+#define MASK_ZTT_MSMUL     ZTT_EW_MASK
+#define MATCH_ZTT_MMIN     ZTT_EW(ZTT_FN_MMIN)
+#define MASK_ZTT_MMIN      ZTT_EW_MASK
+#define MATCH_ZTT_MMAX     ZTT_EW(ZTT_FN_MMAX)
+#define MASK_ZTT_MMAX      ZTT_EW_MASK
+#define MATCH_ZTT_MNEG     ZTT_EW(ZTT_FN_MNEG)
+#define MASK_ZTT_MNEG      ZTT_EW_MASK_UN
+#define MATCH_ZTT_MABS     ZTT_EW(ZTT_FN_MABS)
+#define MASK_ZTT_MABS      ZTT_EW_MASK_UN
+#define MATCH_ZTT_MFMA     ZTT_EW(ZTT_FN_MFMA)
+#define MASK_ZTT_MFMA      ZTT_EW_MASK
+#define MATCH_ZTT_MMUL2EXP ZTT_EW(ZTT_FN_MMUL2EXP)    /* mod in bit 26 */
+#define MASK_ZTT_MMUL2EXP  (ZTT64_MASK_BASE | ZTT_FIELD(27, 5))
+#define MATCH_ZTT_MEXP2    ZTT_EW(ZTT_FN_MEXP2)
+#define MASK_ZTT_MEXP2     ZTT_EW_MASK_UNRM
+#define MATCH_ZTT_MREC     ZTT_EW(ZTT_FN_MREC)
+#define MASK_ZTT_MREC      ZTT_EW_MASK_UNRM
+#define MATCH_ZTT_MRSQRT   ZTT_EW(ZTT_FN_MRSQRT)
+#define MASK_ZTT_MRSQRT    ZTT_EW_MASK_UNRM
+#define MATCH_ZTT_MCMPEQ   ZTT_EW(ZTT_FN_MCMPEQ)
+#define MASK_ZTT_MCMPEQ    ZTT_EW_MASK
+#define MATCH_ZTT_MCMPNE   ZTT_EW(ZTT_FN_MCMPNE)
+#define MASK_ZTT_MCMPNE    ZTT_EW_MASK
+#define MATCH_ZTT_MCMPLE   ZTT_EW(ZTT_FN_MCMPLE)
+#define MASK_ZTT_MCMPLE    ZTT_EW_MASK
+#define MATCH_ZTT_MCMPGT   ZTT_EW(ZTT_FN_MCMPGT)
+#define MASK_ZTT_MCMPGT    ZTT_EW_MASK
+#define MATCH_ZTT_MCMPLT   ZTT_EW(ZTT_FN_MCMPLT)
+#define MASK_ZTT_MCMPLT    ZTT_EW_MASK
+#define MATCH_ZTT_MCMPGE   ZTT_EW(ZTT_FN_MCMPGE)
+#define MASK_ZTT_MCMPGE    ZTT_EW_MASK
+#define MATCH_ZTT_MAND     ZTT_EW(ZTT_FN_MAND)
+#define MASK_ZTT_MAND      ZTT_EW_MASK
+#define MATCH_ZTT_MANDNOT  ZTT_EW(ZTT_FN_MANDNOT)
+#define MASK_ZTT_MANDNOT   ZTT_EW_MASK
+#define MATCH_ZTT_MOR      ZTT_EW(ZTT_FN_MOR)
+#define MASK_ZTT_MOR       ZTT_EW_MASK
+#define MATCH_ZTT_MORNOT   ZTT_EW(ZTT_FN_MORNOT)
+#define MASK_ZTT_MORNOT    ZTT_EW_MASK
+#define MATCH_ZTT_MXOR     ZTT_EW(ZTT_FN_MXOR)
+#define MASK_ZTT_MXOR      ZTT_EW_MASK
+#define MATCH_ZTT_MBSEL    ZTT_EW(ZTT_FN_MBSEL)
+#define MASK_ZTT_MBSEL     ZTT_EW_MASK
+#define MATCH_ZTT_MROL     ZTT_EW(ZTT_FN_MROL)
+#define MASK_ZTT_MROL      ZTT_EW_MASK
+
+/* ---- 32-bit instructions ---- */
+/* funct7 = 00 s t shape: short forms of the matrix-register loads/stores */
+#define ZTT32_LSM_MASK       (ZTT32_MASK_BASE | ZTT_FIELD(28, 4))
+#define MATCH_ZTT_MLS_ST_S   (ZTT32_MATCH_BASE | (0x0ULL << 28))
+#define MASK_ZTT_MLS_ST_S    ZTT32_LSM_MASK
+#define MATCH_ZTT_MLS_TST_S  (ZTT32_MATCH_BASE | (0x1ULL << 28))
+#define MASK_ZTT_MLS_TST_S   ZTT32_LSM_MASK
+#define MATCH_ZTT_MSS_ST_S   (ZTT32_MATCH_BASE | (0x2ULL << 28))
+#define MASK_ZTT_MSS_ST_S    ZTT32_LSM_MASK
+#define MATCH_ZTT_MSS_TST_S  (ZTT32_MATCH_BASE | (0x3ULL << 28))
+#define MASK_ZTT_MSS_TST_S   ZTT32_LSM_MASK
+/* funct7 = 010 s t ew: short forms of the accumulator loads/stores */
+#define ZTT32_LSA_MASK       (ZTT32_MASK_BASE | ZTT_FIELD(27, 5))
+#define MATCH_ZTT_MLA_ST_S   (ZTT32_MATCH_BASE | (0x08ULL << 27))
+#define MASK_ZTT_MLA_ST_S    ZTT32_LSA_MASK
+#define MATCH_ZTT_MLA_TST_S  (ZTT32_MATCH_BASE | (0x09ULL << 27))
+#define MASK_ZTT_MLA_TST_S   ZTT32_LSA_MASK
+#define MATCH_ZTT_MSA_ST_S   (ZTT32_MATCH_BASE | (0x0aULL << 27))
+#define MASK_ZTT_MSA_ST_S    ZTT32_LSA_MASK
+#define MATCH_ZTT_MSA_TST_S  (ZTT32_MATCH_BASE | (0x0bULL << 27))
+#define MASK_ZTT_MSA_TST_S   ZTT32_LSA_MASK
+/* funct7 = 0110000: one-register instructions, selected by inst[24:20] */
+#define ZTT32_ONE(sel)       (ZTT32_MATCH_BASE | (0x30ULL << 25) | ((unsigned long long)(sel) << 20))
+#define ZTT32_ONE_MASK       (ZTT32_MASK_BASE | ZTT_FIELD(25, 7) | ZTT_FIELD(20, 5))
+#define MATCH_ZTT_MZERO      ZTT32_ONE(0x00)
+#define MASK_ZTT_MZERO       (ZTT32_ONE_MASK | ZTT_FIELD(15, 5))
+#define MATCH_ZTT_MDISCARD   ZTT32_ONE(0x01)
+#define MASK_ZTT_MDISCARD    (ZTT32_ONE_MASK | ZTT_FIELD(15, 5) | ZTT_FIELD(7, 5))
+#define MATCH_ZTT_MLS_1R     ZTT32_ONE(0x04)
+#define MASK_ZTT_MLS_1R      ZTT32_ONE_MASK
+#define MATCH_ZTT_MSS_1R     ZTT32_ONE(0x05)
+#define MASK_ZTT_MSS_1R      ZTT32_ONE_MASK
+#define MATCH_ZTT_MLA_1R     ZTT32_ONE(0x06)
+#define MASK_ZTT_MLA_1R      ZTT32_ONE_MASK
+#define MATCH_ZTT_MSA_1R     ZTT32_ONE(0x07)
+#define MASK_ZTT_MSA_1R      ZTT32_ONE_MASK
+#define MATCH_ZTT_MFILL      ZTT32_ONE(0x08)        /* 010 ew */
+#define MASK_ZTT_MFILL       (ZTT32_MASK_BASE | ZTT_FIELD(25, 7) | ZTT_FIELD(22, 3))
+/* funct7 = 0110001: index matrices; bit 24 selects the column form */
+#define MATCH_ZTT_MID_ROW    (ZTT32_MATCH_BASE | (0x31ULL << 25))
+#define MASK_ZTT_MID_ROW     (ZTT32_MASK_BASE | ZTT_FIELD(24, 8) | ZTT_FIELD(15, 5))
+#define MATCH_ZTT_MID_COL    (ZTT32_MATCH_BASE | (0x31ULL << 25) | (1ULL << 24))
+#define MASK_ZTT_MID_COL     MASK_ZTT_MID_ROW
+/* funct7 = 01101 ew / 01110 ew: moves between matrix and X registers */
+#define MATCH_ZTT_MMV_X_M    (ZTT32_MATCH_BASE | (0x0dULL << 27))
+#define MASK_ZTT_MMV_X_M     (ZTT32_MASK_BASE | ZTT_FIELD(27, 5))
+#define MATCH_ZTT_MMV_M_X    (ZTT32_MATCH_BASE | (0x0eULL << 27))
+#define MASK_ZTT_MMV_M_X     (ZTT32_MASK_BASE | ZTT_FIELD(27, 5))
+/* funct7 = 10 n tc: short forms of mmacc (n = 0) and mmaccn (n = 1, tc = 10xx) */
+#define MATCH_ZTT_MMACC_S    (ZTT32_MATCH_BASE | (0x4ULL << 29))
+#define MASK_ZTT_MMACC_S     (ZTT32_MASK_BASE | ZTT_FIELD(29, 3))
+#define MATCH_ZTT_MMACCN_S   (ZTT32_MATCH_BASE | (0x16ULL << 27))
+#define MASK_ZTT_MMACCN_S    (ZTT32_MASK_BASE | ZTT_FIELD(27, 5))
+
+#endif
+#ifdef DECLARE_INSN
+DECLARE_INSN(ztt_mmacc, MATCH_ZTT_MMACC, MASK_ZTT_MMACC)
+DECLARE_INSN(ztt_mmaccn, MATCH_ZTT_MMACCN, MASK_ZTT_MMACCN)
+DECLARE_INSN(ztt_mmaccs, MATCH_ZTT_MMACCS, MASK_ZTT_MMACCS)
+DECLARE_INSN(ztt_mcvt_mm, MATCH_ZTT_MCVT_MM, MASK_ZTT_MCVT_MM)
+DECLARE_INSN(ztt_mcvt_ma, MATCH_ZTT_MCVT_MA, MASK_ZTT_MCVT_MA)
+DECLARE_INSN(ztt_mcvt_am, MATCH_ZTT_MCVT_AM, MASK_ZTT_MCVT_AM)
+DECLARE_INSN(ztt_mcvt_aa, MATCH_ZTT_MCVT_AA, MASK_ZTT_MCVT_AA)
+DECLARE_INSN(ztt_mls_st, MATCH_ZTT_MLS_ST, MASK_ZTT_MLS_ST)
+DECLARE_INSN(ztt_mss_st, MATCH_ZTT_MSS_ST, MASK_ZTT_MSS_ST)
+DECLARE_INSN(ztt_mls_tst, MATCH_ZTT_MLS_TST, MASK_ZTT_MLS_TST)
+DECLARE_INSN(ztt_mss_tst, MATCH_ZTT_MSS_TST, MASK_ZTT_MSS_TST)
+DECLARE_INSN(ztt_mla_st, MATCH_ZTT_MLA_ST, MASK_ZTT_MLA_ST)
+DECLARE_INSN(ztt_msa_st, MATCH_ZTT_MSA_ST, MASK_ZTT_MSA_ST)
+DECLARE_INSN(ztt_mla_tst, MATCH_ZTT_MLA_TST, MASK_ZTT_MLA_TST)
+DECLARE_INSN(ztt_msa_tst, MATCH_ZTT_MSA_TST, MASK_ZTT_MSA_TST)
+DECLARE_INSN(ztt_mls_pst, MATCH_ZTT_MLS_PST, MASK_ZTT_MLS_PST)
+DECLARE_INSN(ztt_mss_pst, MATCH_ZTT_MSS_PST, MASK_ZTT_MSS_PST)
+DECLARE_INSN(ztt_mls_ptst, MATCH_ZTT_MLS_PTST, MASK_ZTT_MLS_PTST)
+DECLARE_INSN(ztt_mss_ptst, MATCH_ZTT_MSS_PTST, MASK_ZTT_MSS_PTST)
+DECLARE_INSN(ztt_mla_pst, MATCH_ZTT_MLA_PST, MASK_ZTT_MLA_PST)
+DECLARE_INSN(ztt_msa_pst, MATCH_ZTT_MSA_PST, MASK_ZTT_MSA_PST)
+DECLARE_INSN(ztt_mla_ptst, MATCH_ZTT_MLA_PTST, MASK_ZTT_MLA_PTST)
+DECLARE_INSN(ztt_msa_ptst, MATCH_ZTT_MSA_PTST, MASK_ZTT_MSA_PTST)
+DECLARE_INSN(ztt_madd, MATCH_ZTT_MADD, MASK_ZTT_MADD)
+DECLARE_INSN(ztt_msub, MATCH_ZTT_MSUB, MASK_ZTT_MSUB)
+DECLARE_INSN(ztt_mmul, MATCH_ZTT_MMUL, MASK_ZTT_MMUL)
+DECLARE_INSN(ztt_msmul, MATCH_ZTT_MSMUL, MASK_ZTT_MSMUL)
+DECLARE_INSN(ztt_mmin, MATCH_ZTT_MMIN, MASK_ZTT_MMIN)
+DECLARE_INSN(ztt_mmax, MATCH_ZTT_MMAX, MASK_ZTT_MMAX)
+DECLARE_INSN(ztt_mneg, MATCH_ZTT_MNEG, MASK_ZTT_MNEG)
+DECLARE_INSN(ztt_mabs, MATCH_ZTT_MABS, MASK_ZTT_MABS)
+DECLARE_INSN(ztt_mfma, MATCH_ZTT_MFMA, MASK_ZTT_MFMA)
+DECLARE_INSN(ztt_mmul2exp, MATCH_ZTT_MMUL2EXP, MASK_ZTT_MMUL2EXP)
+DECLARE_INSN(ztt_mexp2, MATCH_ZTT_MEXP2, MASK_ZTT_MEXP2)
+DECLARE_INSN(ztt_mrec, MATCH_ZTT_MREC, MASK_ZTT_MREC)
+DECLARE_INSN(ztt_mrsqrt, MATCH_ZTT_MRSQRT, MASK_ZTT_MRSQRT)
+DECLARE_INSN(ztt_mcmpeq, MATCH_ZTT_MCMPEQ, MASK_ZTT_MCMPEQ)
+DECLARE_INSN(ztt_mcmpne, MATCH_ZTT_MCMPNE, MASK_ZTT_MCMPNE)
+DECLARE_INSN(ztt_mcmple, MATCH_ZTT_MCMPLE, MASK_ZTT_MCMPLE)
+DECLARE_INSN(ztt_mcmpgt, MATCH_ZTT_MCMPGT, MASK_ZTT_MCMPGT)
+DECLARE_INSN(ztt_mcmplt, MATCH_ZTT_MCMPLT, MASK_ZTT_MCMPLT)
+DECLARE_INSN(ztt_mcmpge, MATCH_ZTT_MCMPGE, MASK_ZTT_MCMPGE)
+DECLARE_INSN(ztt_mand, MATCH_ZTT_MAND, MASK_ZTT_MAND)
+DECLARE_INSN(ztt_mandnot, MATCH_ZTT_MANDNOT, MASK_ZTT_MANDNOT)
+DECLARE_INSN(ztt_mor, MATCH_ZTT_MOR, MASK_ZTT_MOR)
+DECLARE_INSN(ztt_mornot, MATCH_ZTT_MORNOT, MASK_ZTT_MORNOT)
+DECLARE_INSN(ztt_mxor, MATCH_ZTT_MXOR, MASK_ZTT_MXOR)
+DECLARE_INSN(ztt_mbsel, MATCH_ZTT_MBSEL, MASK_ZTT_MBSEL)
+DECLARE_INSN(ztt_mrol, MATCH_ZTT_MROL, MASK_ZTT_MROL)
+DECLARE_INSN(ztt_mls_st_s, MATCH_ZTT_MLS_ST_S, MASK_ZTT_MLS_ST_S)
+DECLARE_INSN(ztt_mls_tst_s, MATCH_ZTT_MLS_TST_S, MASK_ZTT_MLS_TST_S)
+DECLARE_INSN(ztt_mss_st_s, MATCH_ZTT_MSS_ST_S, MASK_ZTT_MSS_ST_S)
+DECLARE_INSN(ztt_mss_tst_s, MATCH_ZTT_MSS_TST_S, MASK_ZTT_MSS_TST_S)
+DECLARE_INSN(ztt_mla_st_s, MATCH_ZTT_MLA_ST_S, MASK_ZTT_MLA_ST_S)
+DECLARE_INSN(ztt_mla_tst_s, MATCH_ZTT_MLA_TST_S, MASK_ZTT_MLA_TST_S)
+DECLARE_INSN(ztt_msa_st_s, MATCH_ZTT_MSA_ST_S, MASK_ZTT_MSA_ST_S)
+DECLARE_INSN(ztt_msa_tst_s, MATCH_ZTT_MSA_TST_S, MASK_ZTT_MSA_TST_S)
+DECLARE_INSN(ztt_mzero, MATCH_ZTT_MZERO, MASK_ZTT_MZERO)
+DECLARE_INSN(ztt_mdiscard, MATCH_ZTT_MDISCARD, MASK_ZTT_MDISCARD)
+DECLARE_INSN(ztt_mls_1r, MATCH_ZTT_MLS_1R, MASK_ZTT_MLS_1R)
+DECLARE_INSN(ztt_mss_1r, MATCH_ZTT_MSS_1R, MASK_ZTT_MSS_1R)
+DECLARE_INSN(ztt_mla_1r, MATCH_ZTT_MLA_1R, MASK_ZTT_MLA_1R)
+DECLARE_INSN(ztt_msa_1r, MATCH_ZTT_MSA_1R, MASK_ZTT_MSA_1R)
+DECLARE_INSN(ztt_mfill, MATCH_ZTT_MFILL, MASK_ZTT_MFILL)
+DECLARE_INSN(ztt_mid_row, MATCH_ZTT_MID_ROW, MASK_ZTT_MID_ROW)
+DECLARE_INSN(ztt_mid_col, MATCH_ZTT_MID_COL, MASK_ZTT_MID_COL)
+DECLARE_INSN(ztt_mmv_x_m, MATCH_ZTT_MMV_X_M, MASK_ZTT_MMV_X_M)
+DECLARE_INSN(ztt_mmv_m_x, MATCH_ZTT_MMV_M_X, MASK_ZTT_MMV_M_X)
+DECLARE_INSN(ztt_mmacc_s, MATCH_ZTT_MMACC_S, MASK_ZTT_MMACC_S)
+DECLARE_INSN(ztt_mmaccn_s, MATCH_ZTT_MMACCN_S, MASK_ZTT_MMACCN_S)
+#endif
+#ifdef DECLARE_CSR
+DECLARE_CSR(amenlenb, CSR_AMENLENB)
+DECLARE_CSR(amerows, CSR_AMEROWS)
+#endif
